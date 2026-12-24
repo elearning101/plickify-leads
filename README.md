@@ -22,3 +22,10 @@ Admin panel: open the site, click **Admin**, enter `ADMIN_PASSWORD`
 Note: free hosting uses an ephemeral disk, so signups added at runtime may reset on
 redeploy/restart. Seed leads in `data/leads.json` always load. For permanent user data,
 attach a persistent disk or database.
+
+## Deploy on Vercel
+1. On [vercel.com](https://vercel.com): Add New → Project → import `plickify-leads` repo.
+2. Framework preset: Other. No build command needed. Deploy.
+3. Set env var `ADMIN_PASSWORD` in Project Settings → Environment Variables, then redeploy.
+Live URL will look like `https://plickify-leads.vercel.app`.
+Note: Vercel serverless storage is ephemeral — signups may reset; seed leads always load.

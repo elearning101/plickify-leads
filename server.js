@@ -14,7 +14,7 @@ const SEED_FILE = path.join(__dirname, 'data', 'leads.json');
 let db = { users: [], leads: [] };
 try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) {}
 if (!db.leads || !db.leads.length) {
-  try { db.leads = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')); } catch (e) { db.leads = []; }
+  try { db.leads = require('./data/leads.json'); } catch (e) { try { db.leads = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')); } catch (e2) { db.leads = []; } }
 }
 if (!db.users) db.users = [];
 const save = () => { try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 1)); } catch (e) {} };
@@ -42,7 +42,7 @@ const currentUser = (req) => {
 };
 const publicUser = (u) => ({ name: u.name, email: u.email, niche: u.niche, approved: u.approved });
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
 
@@ -111,6 +111,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   send(res, 404, { error: 'Not found' });
-});
+};
 
-server.listen(PORT, () => console.log('Plickify Leads running on port ' + PORT));
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, () => console.log('Plickify Leads running on port ' + PORT));
+}
+module.exports = handler;
