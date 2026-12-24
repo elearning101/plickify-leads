@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plickify Leads</title>
+<style>
+  *{box-sizing:border-box} body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+  header{background:#1e293b;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+  h1{margin:0;font-size:22px} main{max-width:900px;margin:0 auto;padding:20px}
+  .card{background:#1e293b;border-radius:12px;padding:16px;margin:14px 0}
+  input,select,textarea{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0}
+  button{background:#2563eb;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer;margin:4px 4px 4px 0}
+  button.ghost{background:#334155} a{color:#60a5fa} .badge{background:#b45309;padding:2px 8px;border-radius:20px;font-size:12px}
+  .hot{background:#dc2626} pre{white-space:pre-wrap;background:#0f172a;padding:12px;border-radius:8px}
+  .row{display:flex;gap:10px;flex-wrap:wrap} .row>*{flex:1} .muted{color:#94a3b8;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>🎯 Plickify Leads</h1><div><button class="ghost" onclick="show('admin')">Admin</button><button class="ghost" id="logoutBtn" style="display:none" onclick="logout()">Logout</button></div></header>
+<main>
+  <section id="auth">
+    <div class="card">
+      <h2>Login</h2>
+      <input id="liEmail" type="email" placeholder="Gmail / Email">
+      <input id="liPass" type="password" placeholder="Password">
+      <button onclick="login()">Login</button>
+      <p class="muted" id="liMsg"></p>
+    </div>
+    <div class="card">
+      <h2>Signup / Apply</h2>
+      <input id="suName" placeholder="Apnar name">
+      <input id="suEmail" type="email" placeholder="Gmail / Email">
+      <input id="suPass" type="password" placeholder="Password">
+      <select id="suNiche"></select>
+      <button onclick="signup()">Signup korun</button>
+      <p class="muted">Signup-er por admin approve korle apnar niche-er lead dekhte parben.</p>
+      <p class="muted" id="suMsg"></p>
+    </div>
+  </section>
+
+  <section id="leads" style="display:none">
+    <h2 id="leadTitle"></h2>
+    <div id="leadList"></div>
+  </section>
+
+  <section id="pending" style="display:none">
+    <div class="card"><h2>⏳ Approval baki ache</h2><p>Admin apnake approve korle ekhane apnar niche-er lead dekhte parben.</p></div>
+  </section>
+
+  <section id="admin" style="display:none">
+    <div class="card">
+      <h2>Admin Panel</h2>
+      <input id="adminPass" type="password" placeholder="Admin password">
+      <button onclick="loadAdmin()">Users dekhun</button>
+      <div id="adminUsers"></div>
+    </div>
+    <div class="card">
+      <h3>Notun Lead Add</h3>
+      <input id="nlTitle" placeholder="Title (ki chay)">
+      <select id="nlNiche"></select>
+      <input id="nlGroup" placeholder="Group name">
+      <input id="nlPost" placeholder="Post link">
+      <textarea id="nlReq" placeholder="Requirement"></textarea>
+      <textarea id="nlMsg" placeholder="Ready knock message"></textarea>
+      <button onclick="addLead()">Lead add korun</button>
+      <p class="muted" id="nlOut"></p>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('token') || '';
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.admin ? { 'x-admin-password': $('adminPass').value } : {}) }, ...opts });
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+function show(id) {
+  ['auth','leads','pending','admin'].forEach(s => $(s).style.display = s === id ? 'block' : 'none');
+  $('logoutBtn').style.display = token ? 'inline-block' : 'none';
+}
+async function init() {
+  const { data } = await api('/api/niches');
+  const opts = data.niches.map(n => `<option>${n}</option>`).join('');
+  $('suNiche').innerHTML = opts; $('nlNiche').innerHTML = opts;
+  if (token) loadLeads(); else show('auth');
+}
+async function signup() {
+  const { data } = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('suName').value, email: $('suEmail').value, password: $('suPass').value, niche: $('suNiche').value }) });
+  $('suMsg').textContent = data.message || data.error || '';
+}
+async function login() {
+  const { data } = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('liEmail').value, password: $('liPass').value }) });
+  if (data.token) { token = data.token; localStorage.setItem('token', token); loadLeads(); }
+  else $('liMsg').textContent = data.error || 'Login hoy ni.';
+}
+function logout() { token = ''; localStorage.removeItem('token'); show('auth'); }
+async function loadLeads() {
+  const { status, data } = await api('/api/leads');
+  if (status === 403) return show('pending');
+  if (status !== 200) return show('auth');
+  show('leads');
+  $('leadTitle').textContent = data.niche + ' — ' + data.leads.length + ' ta lead';
+  $('leadList').innerHTML = data.leads.length ? data.leads.map(l => `
+    <div class="card">
+      <span class="badge ${String(l.score).includes('HOT') ? 'hot' : ''}">${l.score}</span>
+      <h3>Lead ${l.id} — ${l.title}</h3>
+      <p>${l.requirement || ''}</p>
+      <p class="muted">Group: ${l.group || '-'} · Pawa geche: ${l.found || '-'}</p>
+      ${l.postLink ? `<p><a href="${l.postLink}" target="_blank">Post dekhun</a></p>` : ''}
+      ${l.message ? `<details><summary>Ready message</summary><pre id="msg${l.id}">${l.message.replace(/</g,'&lt;')}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('msg${l.id}').innerText)">Copy</button></details>` : ''}
+    </div>`).join('') : '<div class="card">Ekhono ei niche-e lead nai.</div>';
+}
+async function loadAdmin() {
+  const { data } = await api('/api/admin/users', { admin: true });
+  if (!data.users) return $('adminUsers').innerHTML = '<p>' + (data.error || 'Error') + '</p>';
+  $('adminUsers').innerHTML = data.users.map(u => `
+    <div class="card"><b>${u.name}</b> (${u.email}) — ${u.niche} — ${u.approved ? '✅ Approved' : '⏳ Pending'}
+    <br><button onclick="approve('${u.email}', true)">Approve</button>
+    <button class="ghost" onclick="approve('${u.email}', false)">Access bondho</button></div>`).join('') || '<p>Kono user nai.</p>';
+}
+async function approve(email, approved) {
+  await api('/api/admin/approve', { method: 'POST', admin: true, body: JSON.stringify({ email, approved }) });
+  loadAdmin();
+}
+async function addLead() {
+  const { data } = await api('/api/admin/leads/add', { method: 'POST', admin: true, body: JSON.stringify({ title: $('nlTitle').value, niche: $('nlNiche').value, group: $('nlGroup').value, postLink: $('nlPost').value, requirement: $('nlReq').value, message: $('nlMsg').value }) });
+  $('nlOut').textContent = data.ok ? 'Lead add hoyeche.' : (data.error || 'Error');
+}
+init();
+</script>
+</body>
+</html>
