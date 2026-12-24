@@ -3,71 +3,129 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plickify Leads</title>
+<title>Plickify Leads — Client Lead, Niche Onujayi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-  *{box-sizing:border-box} body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
-  header{background:#1e293b;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
-  h1{margin:0;font-size:22px} main{max-width:900px;margin:0 auto;padding:20px}
-  .card{background:#1e293b;border-radius:12px;padding:16px;margin:14px 0}
-  input,select,textarea{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0}
-  button{background:#2563eb;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer;margin:4px 4px 4px 0}
-  button.ghost{background:#334155} a{color:#60a5fa} .badge{background:#b45309;padding:2px 8px;border-radius:20px;font-size:12px}
-  .hot{background:#dc2626} pre{white-space:pre-wrap;background:#0f172a;padding:12px;border-radius:8px}
-  .row{display:flex;gap:10px;flex-wrap:wrap} .row>*{flex:1} .muted{color:#94a3b8;font-size:14px}
+  :root{--bg:#070b14;--card:#0e1626;--card2:#111c31;--line:#1e2b45;--text:#e8eef9;--muted:#93a4c3;--blue:#3b82f6;--violet:#8b5cf6;--green:#22c55e;--red:#ef4444;--amber:#f59e0b}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  body::before{content:'';position:fixed;inset:0;background:radial-gradient(700px 400px at 15% -5%,rgba(59,130,246,.25),transparent 60%),radial-gradient(700px 400px at 90% 0%,rgba(139,92,246,.22),transparent 60%);pointer-events:none}
+  header{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);background:rgba(7,11,20,.75);border-bottom:1px solid var(--line)}
+  .nav{max-width:1080px;margin:0 auto;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+  .logo{font-family:Sora,sans-serif;font-weight:800;font-size:22px;display:flex;gap:10px;align-items:center}
+  .logo .mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--violet));display:grid;place-items:center;font-size:18px}
+  .logo span{background:linear-gradient(90deg,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  main{max-width:1080px;margin:0 auto;padding:28px 20px 60px;position:relative}
+  .hero{text-align:center;padding:34px 10px 8px}
+  .hero h1{font-family:Sora,sans-serif;font-size:clamp(30px,5vw,48px);line-height:1.15}
+  .hero h1 em{font-style:normal;background:linear-gradient(90deg,#60a5fa,#a78bfa,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);margin:14px auto 0;max-width:620px;font-size:17px}
+  .niches{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:22px 0 6px}
+  .chip{border:1px solid var(--line);background:var(--card);padding:8px 16px;border-radius:999px;font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:26px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+  .card h2{font-family:Sora,sans-serif;font-size:20px;margin-bottom:6px}
+  .card .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+  label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
+  input,select,textarea{width:100%;padding:12px 14px;border-radius:11px;border:1px solid var(--line);background:#0a1120;color:var(--text);font:inherit;outline:none;transition:.15s}
+  input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(59,130,246,.25)}
+  button{font:inherit;font-weight:600;border:0;border-radius:11px;padding:12px 20px;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--blue),var(--violet));transition:.15s;margin:14px 6px 0 0}
+  button:hover{transform:translateY(-1px);filter:brightness(1.1)}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text);padding:9px 16px;margin:0 0 0 8px}
+  button.green{background:linear-gradient(135deg,#16a34a,#22c55e)}
+  button.red{background:transparent;border:1px solid var(--red);color:#fca5a5}
+  .msg{color:var(--amber);font-size:14px;margin-top:10px;min-height:18px}
+  a{color:#60a5fa;text-decoration:none} a:hover{text-decoration:underline}
+  .lead{margin:16px 0}
+  .badge{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}
+  .badge.hot{background:rgba(239,68,68,.15);color:#fca5a5;border-color:rgba(239,68,68,.45)}
+  .badge.niche{background:rgba(59,130,246,.14);color:#93c5fd;border-color:rgba(59,130,246,.4)}
+  .lead h3{font-family:Sora,sans-serif;margin:10px 0 6px;font-size:18px}
+  .muted{color:var(--muted);font-size:14px}
+  details{margin-top:12px} summary{cursor:pointer;color:#93c5fd;font-weight:600}
+  pre{white-space:pre-wrap;background:#0a1120;border:1px solid var(--line);padding:14px;border-radius:12px;margin-top:10px;font-family:inherit}
+  .stats{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}
+  .stat{flex:1;min-width:140px;text-align:center}
+  .stat b{font-family:Sora,sans-serif;font-size:28px;display:block}
+  footer{text-align:center;color:var(--muted);padding:26px;font-size:14px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
-<header><h1>🎯 Plickify Leads</h1><div><button class="ghost" onclick="show('admin')">Admin</button><button class="ghost" id="logoutBtn" style="display:none" onclick="logout()">Logout</button></div></header>
+<header><div class="nav">
+  <div class="logo"><div class="mark">🎯</div>Plickify <span>Leads</span></div>
+  <div><button class="ghost" onclick="show('admin')">Admin</button><button class="ghost" id="logoutBtn" style="display:none" onclick="logout()">Logout</button></div>
+</div></header>
 <main>
   <section id="auth">
-    <div class="card">
-      <h2>Login</h2>
-      <input id="liEmail" type="email" placeholder="Gmail / Email">
-      <input id="liPass" type="password" placeholder="Password">
-      <button onclick="login()">Login</button>
-      <p class="muted" id="liMsg"></p>
+    <div class="hero">
+      <h1>Client lead ekhon<br><em>apnar niche onujayi</em></h1>
+      <p>Signup kore niche bachun. Admin approve korlei protidin-er client lead, post link ar ready knock message shoho dekhte parben.</p>
+      <div class="niches" id="nicheChips"></div>
     </div>
-    <div class="card">
-      <h2>Signup / Apply</h2>
-      <input id="suName" placeholder="Apnar name">
-      <input id="suEmail" type="email" placeholder="Gmail / Email">
-      <input id="suPass" type="password" placeholder="Password">
-      <select id="suNiche"></select>
-      <button onclick="signup()">Signup korun</button>
-      <p class="muted">Signup-er por admin approve korle apnar niche-er lead dekhte parben.</p>
-      <p class="muted" id="suMsg"></p>
+    <div class="grid">
+      <div class="card">
+        <h2>🔐 Login</h2><p class="sub">Age signup kore thakle ekhane login korun.</p>
+        <label>Gmail / Email</label><input id="liEmail" type="email" placeholder="you@gmail.com">
+        <label>Password</label><input id="liPass" type="password" placeholder="••••••••">
+        <button onclick="login()">Login korun →</button>
+        <p class="msg" id="liMsg"></p>
+      </div>
+      <div class="card">
+        <h2>✍️ Signup / Apply</h2><p class="sub">Niche select kore apply korun, admin approve korbe.</p>
+        <label>Apnar name</label><input id="suName" placeholder="Full name">
+        <label>Gmail / Email</label><input id="suEmail" type="email" placeholder="you@gmail.com">
+        <label>Password</label><input id="suPass" type="password" placeholder="Strong password din">
+        <label>Apnar niche</label><select id="suNiche"></select>
+        <button onclick="signup()">Apply korun →</button>
+        <p class="msg" id="suMsg"></p>
+      </div>
     </div>
   </section>
 
   <section id="leads" style="display:none">
-    <h2 id="leadTitle"></h2>
+    <div class="hero" style="text-align:left;padding-left:0"><h1 id="leadTitle" style="font-size:32px"></h1></div>
+    <div class="stats">
+      <div class="card stat"><b id="stTotal">0</b><span class="muted">Mot lead</span></div>
+      <div class="card stat"><b id="stHot">0</b><span class="muted">🔥 HOT lead</span></div>
+      <div class="card stat"><b id="stNiche">-</b><span class="muted">Apnar niche</span></div>
+    </div>
     <div id="leadList"></div>
   </section>
 
   <section id="pending" style="display:none">
-    <div class="card"><h2>⏳ Approval baki ache</h2><p>Admin apnake approve korle ekhane apnar niche-er lead dekhte parben.</p></div>
+    <div class="card" style="text-align:center;padding:44px 24px">
+      <div style="font-size:44px">⏳</div>
+      <h2>Approval baki ache</h2>
+      <p class="sub">Admin apnake approve korle ekhane apnar niche-er lead dekhte parben. Ektu opekkha korun.</p>
+    </div>
   </section>
 
   <section id="admin" style="display:none">
+    <div class="hero" style="text-align:left;padding-left:0"><h1 style="font-size:32px">🛠️ Admin Panel</h1></div>
     <div class="card">
-      <h2>Admin Panel</h2>
-      <input id="adminPass" type="password" placeholder="Admin password">
+      <h2>User Access</h2><p class="sub">Admin password diye user list dekhun, approve ba access bondho korun.</p>
+      <label>Admin password</label><input id="adminPass" type="password" placeholder="Admin password">
       <button onclick="loadAdmin()">Users dekhun</button>
-      <div id="adminUsers"></div>
+      <div id="adminUsers" style="margin-top:14px"></div>
     </div>
-    <div class="card">
-      <h3>Notun Lead Add</h3>
-      <input id="nlTitle" placeholder="Title (ki chay)">
-      <select id="nlNiche"></select>
-      <input id="nlGroup" placeholder="Group name">
-      <input id="nlPost" placeholder="Post link">
-      <textarea id="nlReq" placeholder="Requirement"></textarea>
-      <textarea id="nlMsg" placeholder="Ready knock message"></textarea>
-      <button onclick="addLead()">Lead add korun</button>
-      <p class="muted" id="nlOut"></p>
+    <div class="card" style="margin-top:20px">
+      <h2>➕ Notun Lead Add</h2><p class="sub">Niche onujayi notun client lead post korun.</p>
+      <label>Title (ki chay)</label><input id="nlTitle" placeholder="Jemon: Logo designer lagbe">
+      <label>Niche</label><select id="nlNiche"></select>
+      <div class="grid" style="margin-top:0">
+        <div><label>Group name</label><input id="nlGroup" placeholder="Facebook group"></div>
+        <div><label>Post link</label><input id="nlPost" placeholder="https://facebook.com/..."></div>
+      </div>
+      <label>Requirement</label><textarea id="nlReq" rows="3" placeholder="Client ki chay bistarito"></textarea>
+      <label>Ready knock message</label><textarea id="nlMsg" rows="4" placeholder="Copy korar ready message"></textarea>
+      <button class="green" onclick="addLead()">Lead add korun</button>
+      <p class="msg" id="nlOut"></p>
     </div>
   </section>
 </main>
+<footer>Plickify Leads — Learn, Earn &amp; Grow Together! 🚀</footer>
 <script>
 const $ = id => document.getElementById(id);
 let token = localStorage.getItem('token') || '';
@@ -78,9 +136,12 @@ async function api(path, opts = {}) {
 function show(id) {
   ['auth','leads','pending','admin'].forEach(s => $(s).style.display = s === id ? 'block' : 'none');
   $('logoutBtn').style.display = token ? 'inline-block' : 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 async function init() {
   const { data } = await api('/api/niches');
+  const icons = { 'Graphic Design':'🎨','Digital Marketing':'📣','Web Design':'💻','AI / AI Automation':'🤖','Video Editing':'🎬' };
+  $('nicheChips').innerHTML = data.niches.map(n => `<span class="chip">${icons[n]||'•'} ${n}</span>`).join('');
   const opts = data.niches.map(n => `<option>${n}</option>`).join('');
   $('suNiche').innerHTML = opts; $('nlNiche').innerHTML = opts;
   if (token) loadLeads(); else show('auth');
@@ -100,24 +161,29 @@ async function loadLeads() {
   if (status === 403) return show('pending');
   if (status !== 200) return show('auth');
   show('leads');
-  $('leadTitle').textContent = data.niche + ' — ' + data.leads.length + ' ta lead';
+  $('leadTitle').innerHTML = '🎯 ' + data.niche + ' Leads';
+  $('stTotal').textContent = data.leads.length;
+  $('stHot').textContent = data.leads.filter(l => String(l.score).includes('HOT')).length;
+  $('stNiche').textContent = data.niche;
   $('leadList').innerHTML = data.leads.length ? data.leads.map(l => `
-    <div class="card">
-      <span class="badge ${String(l.score).includes('HOT') ? 'hot' : ''}">${l.score}</span>
+    <div class="card lead">
+      <span class="badge ${String(l.score).includes('HOT') ? 'hot' : ''}">${String(l.score).includes('HOT') ? '🔥 ' : ''}${l.score}</span>
+      <span class="badge niche">${l.niche}</span>
       <h3>Lead ${l.id} — ${l.title}</h3>
       <p>${l.requirement || ''}</p>
-      <p class="muted">Group: ${l.group || '-'} · Pawa geche: ${l.found || '-'}</p>
-      ${l.postLink ? `<p><a href="${l.postLink}" target="_blank">Post dekhun</a></p>` : ''}
-      ${l.message ? `<details><summary>Ready message</summary><pre id="msg${l.id}">${l.message.replace(/</g,'&lt;')}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('msg${l.id}').innerText)">Copy</button></details>` : ''}
-    </div>`).join('') : '<div class="card">Ekhono ei niche-e lead nai.</div>';
+      <p class="muted" style="margin-top:8px">👥 Group: ${l.group || '-'} &nbsp;·&nbsp; 📅 Pawa geche: ${l.found || '-'}</p>
+      ${l.postLink ? `<p style="margin-top:8px"><a href="${l.postLink}" target="_blank">🔗 Facebook post dekhun →</a></p>` : ''}
+      ${l.message ? `<details><summary>💬 Ready knock message</summary><pre id="msg${l.id}">${l.message.replace(/</g,'&lt;')}</pre><button onclick="navigator.clipboard.writeText(document.getElementById('msg${l.id}').innerText);this.textContent='✅ Copy hoyeche'">📋 Message copy korun</button></details>` : ''}
+    </div>`).join('') : '<div class="card" style="text-align:center;padding:36px">Ekhono ei niche-e lead nai. Notun lead ashle ekhane dekhabe.</div>';
 }
 async function loadAdmin() {
   const { data } = await api('/api/admin/users', { admin: true });
-  if (!data.users) return $('adminUsers').innerHTML = '<p>' + (data.error || 'Error') + '</p>';
+  if (!data.users) return $('adminUsers').innerHTML = '<p class="msg">' + (data.error || 'Error') + '</p>';
   $('adminUsers').innerHTML = data.users.map(u => `
-    <div class="card"><b>${u.name}</b> (${u.email}) — ${u.niche} — ${u.approved ? '✅ Approved' : '⏳ Pending'}
-    <br><button onclick="approve('${u.email}', true)">Approve</button>
-    <button class="ghost" onclick="approve('${u.email}', false)">Access bondho</button></div>`).join('') || '<p>Kono user nai.</p>';
+    <div class="card" style="margin:10px 0;padding:16px"><b>${u.name}</b> <span class="muted">(${u.email})</span><br>
+    <span class="badge niche">${u.niche}</span> ${u.approved ? '<span class="badge" style="background:rgba(34,197,94,.15);color:#86efac;border-color:rgba(34,197,94,.4)">✅ Approved</span>' : '<span class="badge">⏳ Pending</span>'}
+    <br><button class="green" onclick="approve('${u.email}', true)">✅ Approve</button>
+    <button class="red" onclick="approve('${u.email}', false)">Access bondho</button></div>`).join('') || '<p class="muted">Kono user nai.</p>';
 }
 async function approve(email, approved) {
   await api('/api/admin/approve', { method: 'POST', admin: true, body: JSON.stringify({ email, approved }) });
@@ -125,7 +191,7 @@ async function approve(email, approved) {
 }
 async function addLead() {
   const { data } = await api('/api/admin/leads/add', { method: 'POST', admin: true, body: JSON.stringify({ title: $('nlTitle').value, niche: $('nlNiche').value, group: $('nlGroup').value, postLink: $('nlPost').value, requirement: $('nlReq').value, message: $('nlMsg').value }) });
-  $('nlOut').textContent = data.ok ? 'Lead add hoyeche.' : (data.error || 'Error');
+  $('nlOut').textContent = data.ok ? '✅ Lead add hoyeche.' : (data.error || 'Error');
 }
 init();
 </script>
