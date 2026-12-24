@@ -1,0 +1,1 @@
+{"description":"Plickify Leads — niche-based client leads with admin-approved access","engines":{"node":">=18"},"main":"server.js","name":"plickify-leads","scripts":{"start":"node server.js"},"version":"1.0.0"}
