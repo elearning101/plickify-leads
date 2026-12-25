@@ -96,8 +96,8 @@ th{color:var(--muted);font-size:13px}
     <div class="logo"><div class="mark">P</div>Plickify<span>Leads</span></div>
     <nav><a class="active" href="#">Home</a><a href="#niches">Our Niches ▾</a><a href="#apply">About</a><a href="#apply">Contact</a></nav>
     <div class="sp"></div>
-    <button class="ghost" onclick="document.getElementById('liEmail').focus();location.hash='apply'">Login</button>
-    <button onclick="location.hash='apply'">Join Now</button>
+    <button class="ghost" onclick="showAuth('login')">Login</button>
+    <button onclick="showAuth('signup')">Join Now</button>
   </div></div>
 
   <div class="hero">
@@ -105,7 +105,7 @@ th{color:var(--muted);font-size:13px}
       <span class="pill">✦ Learn • Apply • Grow</span>
       <h1>AI দিয়ে আপনার<br><em>ডিজিটাল ক্যারিয়ার</em><br>গড়ে তুলুন</h1>
       <p>Graphic Design, Digital Marketing, Web Design, AI / AI Auto Motion ও Video Editing — আপনার নীচ অনুযায়ী প্রতিদিনের client lead, post link আর ready knock message পান।</p>
-      <button style="margin-top:22px;padding:14px 28px;font-size:16px" onclick="location.hash='apply'">➤ Apply Now →</button>
+      <button style="margin-top:22px;padding:14px 28px;font-size:16px" onclick="showAuth('signup')">➤ Apply Now →</button>
     </div>
     <div class="heroArt"><div><div class="big">🚀</div><b>Grow Your Career<br>with PlickifyLeads</b><p class="muted" style="margin-top:8px">Client lead · Ready message · Admin approved access</p></div></div>
   </div>
@@ -117,23 +117,23 @@ th{color:var(--muted);font-size:13px}
   </div>
 
   <div class="section" id="apply">
-    <h2>Login / Signup</h2>
-    <p class="sub">আগে login করুন — login করলেই Apply Form খুলবে, niche বেছে application পাঠান। admin approve করলেই lead দেখতে পারবেন।</p>
-    <div class="authGrid">
-      <div class="card"><h3>🔐 Login</h3>
+    <p class="sub">আগে signup করুন — login করলেই Apply Form খুলবে, niche বেছে application পাঠান। admin approve করলেই lead দেখতে পারবেন।</p>
+    <div class="authGrid" id="authGrid">
+      <div class="card" id="liCard"><h3>🔐 Login</h3>
         <button style="width:100%;margin-top:6px;background:#fff;color:#1f2937;border:1px solid var(--line)" onclick="googleLogin()">G&nbsp; Gmail দিয়ে Login</button>
         <p class="muted" style="text-align:center;margin:10px 0 4px">— অথবা —</p>
         <label>Gmail / Email</label><input id="liEmail" type="email" placeholder="you@gmail.com">
         <label>Password</label><input id="liPass" type="password" placeholder="••••••••">
         <button style="width:100%;margin-top:18px" onclick="login()">Login করুন →</button>
+        <p class="muted" style="margin-top:10px;text-align:center">নতুন ব্যবহারকারী? <a href="#" onclick="showAuth('signup');return false">Join Now →</a></p>
         <p class="msg" id="liMsg"></p>
       </div>
-      <div class="card"><h3>✍️ Signup</h3>
+      <div class="card" id="suCard"><h3>✍️ Signup</h3>
         <label>আপনার name</label><input id="suName" placeholder="Full name">
         <label>Gmail / Email</label><input id="suEmail" type="email" placeholder="you@gmail.com">
         <label>Password</label><input id="suPass" type="password" placeholder="Strong password দিন">
         <button style="width:100%;margin-top:18px" onclick="signup()">Signup করুন →</button>
-        <p class="muted" style="margin-top:10px">Signup করে login করলেই Apply Form খুলবে।</p>
+        <p class="muted" style="margin-top:10px;text-align:center">আগে থেকেই account আছে? <a href="#" onclick="showAuth('login');return false">Login →</a></p>
         <p class="msg" id="suMsg"></p>
       </div>
     </div>
@@ -254,17 +254,29 @@ async function init() {
     </div>`).join('');
   const opts = data.niches.map(n => `<option>${n}</option>`).join('');
   $('apNiche').innerHTML = opts; $('nlNiche').innerHTML = opts;
+  $('liCard').style.display = 'block';
+  $('suCard').style.display = 'block';
+  $('authGrid').style.gridTemplateColumns = '';
   if (token) loadLeads(); else show('landing');
 }
 function pickNiche(n) {
   localStorage.setItem('wantNiche', n);
-  if (token) loadLeads(); else location.hash = 'apply';
+  if (token) loadLeads(); else showAuth('signup');
 }
 async function signup() {
   const { data } = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('suName').value, email: $('suEmail').value, password: $('suPass').value }) });
   $('suMsg').textContent = data.message || data.error || '';
 }
 function googleLogin() { location.href = '/api/auth/google'; }
+// Landing: "Join Now" → signup form, "Login" → login form (ekta ekta dekhabe)
+function showAuth(which) {
+  show('landing');
+  $('liCard').style.display = which === 'login' ? 'block' : 'none';
+  $('suCard').style.display = which === 'signup' ? 'block' : 'none';
+  $('authGrid').style.gridTemplateColumns = '1fr';
+  location.hash = 'apply';
+  setTimeout(() => { const el = which === 'login' ? $('liEmail') : $('suName'); if (el) el.focus(); }, 120);
+}
 async function login() {
   const { data } = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('liEmail').value, password: $('liPass').value }) });
   if (data.token) { token = data.token; me = data.user; localStorage.setItem('token', token); loadLeads(); }
