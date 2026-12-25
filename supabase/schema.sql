@@ -7,8 +7,9 @@ create table if not exists public.users (
   name text not null,
   salt text not null,
   pass text not null,
-  niche text not null,
+  niche text,
   approved boolean not null default false,
+  role text not null default 'user',
   created_at timestamptz not null default now()
 );
 

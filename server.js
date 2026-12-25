@@ -6,6 +6,9 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || '').toLowerCase();
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
 const NICHES = ['Graphic Design', 'Digital Marketing', 'Web Design', 'AI / AI Automation', 'Video Editing'];
 
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -17,6 +20,7 @@ const DB_FILE = path.join(__dirname, 'data', 'db.json');
 const SEED_FILE = path.join(__dirname, 'data', 'leads.json');
 
 const hash = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+const roleFor = (email) => (ADMIN_EMAIL && email === ADMIN_EMAIL ? 'admin' : 'user');
 
 // ---------- session tokens (stateless — works across serverless instances) ----------
 const signToken = (email) => {
@@ -131,6 +135,15 @@ function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(obj));
 }
+function redirect(res, to) {
+  res.writeHead(302, { Location: to });
+  res.end();
+}
+function siteUrl(req) {
+  if (process.env.SITE_URL) return String(process.env.SITE_URL).replace(/\/$/, '');
+  const proto = req.headers['x-forwarded-proto'] || 'http';
+  return proto + '://' + (req.headers.host || 'localhost:3000');
+}
 function body(req) {
   return new Promise((resolve) => {
     let d = '';
@@ -138,13 +151,87 @@ function body(req) {
     req.on('end', () => { try { resolve(JSON.parse(d || '{}')); } catch (e) { resolve({}); } });
   });
 }
-const isAdmin = (req) => req.headers['x-admin-password'] === ADMIN_PASSWORD;
+const hasAdminPassword = (req) => req.headers['x-admin-password'] === ADMIN_PASSWORD;
 async function currentUser(req) {
   const email = readToken((req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
   if (!email) return null;
   return store.user(email);
 }
-const publicUser = (u) => ({ name: u.name, email: u.email, niche: u.niche, approved: u.approved });
+async function isAdminRequest(req) {
+  if (hasAdminPassword(req)) return true;
+  const u = await currentUser(req);
+  return Boolean(u && u.role === 'admin');
+}
+const publicUser = (u) => ({ name: u.name, email: u.email, niche: u.niche || null, approved: !!u.approved, role: u.role || 'user' });
+
+// ---------- Google OAuth ----------
+async function googleRedirect(req, res) {
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET)
+    return send(res, 503, { error: 'Google login ekhon set kora hoyni. Email + password diye login korun.' });
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: siteUrl(req) + '/api/auth/google/callback',
+    response_type: 'code',
+    scope: 'openid email profile',
+    prompt: 'select_account',
+    state: crypto.randomBytes(8).toString('hex'),
+  });
+  redirect(res, 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString());
+}
+async function googleCallback(req, res, url) {
+  const site = siteUrl(req);
+  const fail = () => redirect(res, '/?e=google');
+  try {
+    const code = url.searchParams.get('code');
+    if (!code) return fail();
+    const tokRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: site + '/api/auth/google/callback',
+        grant_type: 'authorization_code',
+      }),
+    });
+    const tok = await tokRes.json();
+    if (!tok.access_token) return fail();
+    const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: 'Bearer ' + tok.access_token },
+    });
+    const info = await infoRes.json();
+    if (!info || !info.email) return fail();
+    const em = String(info.email).toLowerCase();
+    let u = await store.user(em);
+    if (!u) {
+      const salt = crypto.randomBytes(8).toString('hex');
+      const nu = {
+        name: info.name || em.split('@')[0],
+        email: em,
+        salt,
+        pass: crypto.randomBytes(24).toString('hex'), // random — Google users can't password-login
+        niche: null,
+        approved: false,
+        role: roleFor(em),
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        await store.addUser(nu);
+        u = nu;
+      } catch (e) {
+        u = await store.user(em);
+        if (!u) return fail();
+      }
+    } else if (roleFor(em) === 'admin' && u.role !== 'admin') {
+      u = (await store.updateUser(em, { role: 'admin' })) || u;
+    }
+    return redirect(res, '/?t=' + signToken(u.email));
+  } catch (e) {
+    console.error('Google callback error:', e.message);
+    return fail();
+  }
+}
 
 // ---------- routes ----------
 async function route(req, res) {
@@ -157,15 +244,22 @@ async function route(req, res) {
   }
   if (p === '/api/niches') return send(res, 200, { niches: NICHES });
 
+  if (p === '/api/auth/google') return googleRedirect(req, res);
+  if (p === '/api/auth/google/callback') return googleCallback(req, res, url);
+
   if (p === '/api/signup' && req.method === 'POST') {
     const { name, email, password, niche } = await body(req);
-    if (!name || !email || !password || !NICHES.includes(niche))
-      return send(res, 400, { error: 'Name, email, password ar niche lagbe.' });
+    if (!name || !email || !password)
+      return send(res, 400, { error: 'Name, email ar password lagbe.' });
     const em = String(email).toLowerCase();
     if (await store.user(em))
       return send(res, 400, { error: 'Ei email diye agei signup kora ache. Login korun.' });
     const salt = crypto.randomBytes(8).toString('hex');
-    const user = { name, email: em, salt, pass: hash(password, salt), niche, approved: false, createdAt: new Date().toISOString() };
+    const user = {
+      name, email: em, salt, pass: hash(password, salt),
+      niche: NICHES.includes(niche) ? niche : null,
+      approved: false, role: roleFor(em), createdAt: new Date().toISOString(),
+    };
     try {
       await store.addUser(user);
     } catch (e) {
@@ -173,14 +267,17 @@ async function route(req, res) {
         return send(res, 400, { error: 'Ei email diye agei signup kora ache. Login korun.' });
       throw e;
     }
-    return send(res, 200, { ok: true, message: 'Signup hoyeche. Admin approve korle lead dekhte parben.' });
+    return send(res, 200, { ok: true, message: 'Signup hoyeche! Ekhon login korun — login er por apply form khulbe.' });
   }
 
   if (p === '/api/login' && req.method === 'POST') {
     const { email, password } = await body(req);
-    const u = await store.user(String(email || '').toLowerCase());
-    if (!u || u.pass !== hash(String(password || ''), u.salt))
+    const em = String(email || '').toLowerCase();
+    let u = await store.user(em);
+    if (!u || !u.pass || u.pass !== hash(String(password || ''), u.salt))
       return send(res, 401, { error: 'Email ba password vul.' });
+    if (roleFor(em) === 'admin' && u.role !== 'admin')
+      u = (await store.updateUser(em, { role: 'admin' })) || u;
     return send(res, 200, { token: signToken(u.email), user: publicUser(u) });
   }
 
@@ -190,18 +287,33 @@ async function route(req, res) {
     return send(res, 200, { user: publicUser(u) });
   }
 
+  if (p === '/api/apply' && req.method === 'POST') {
+    const u = await currentUser(req);
+    if (!u) return send(res, 401, { error: 'Login korun.' });
+    const { niche } = await body(req);
+    if (!NICHES.includes(niche)) return send(res, 400, { error: 'Ekta valid niche lagbe.' });
+    if (u.approved) return send(res, 400, { error: 'Apni already approved — abar apply dorkar nai.' });
+    const updated = await store.updateUser(u.email, { niche, approved: false });
+    return send(res, 200, {
+      ok: true,
+      message: 'Application joma hoyeche! Admin approve korlei lead dekhte parben.',
+      user: publicUser(updated || u),
+    });
+  }
+
   if (p === '/api/leads') {
     const u = await currentUser(req);
     if (!u) return send(res, 401, { error: 'Login korun.' });
+    if (!u.niche) return send(res, 403, { error: 'Prothome apply form submit korun.', apply: true });
     if (!u.approved) return send(res, 403, { error: 'Admin approval baki ache.', pending: true });
     await ensureSeed();
     const leads = await store.leads();
     return send(res, 200, { niche: u.niche, leads: leads.filter((l) => l.niche === u.niche) });
   }
 
-  // ---- Admin ----
+  // ---- Admin (role=admin token OR admin password header) ----
   if (p.startsWith('/api/admin/')) {
-    if (!isAdmin(req)) return send(res, 401, { error: 'Admin password vul.' });
+    if (!(await isAdminRequest(req))) return send(res, 401, { error: 'Admin access lagbe.' });
     if (p === '/api/admin/users') {
       const users = await store.users();
       return send(res, 200, { users: users.map(publicUser) });
