@@ -1,32 +1,135 @@
-// Plickify Leads — backend (Node.js, no dependencies)
-// Signup/login, admin-approved access, niche-based leads.
-const http = require('http');
+// Plickify Leads — backend (Vercel serverless + Supabase database, zero dependencies)
+// Production (Vercel): SUPABASE_URL + SUPABASE_SERVICE_KEY set thakle Supabase-e save hobe.
+// Local dev: env na thakle data/db.json file-mode-e chole.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 const NICHES = ['Graphic Design', 'Digital Marketing', 'Web Design', 'AI / AI Automation', 'Video Editing'];
+
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || SUPABASE_KEY || 'plickify-dev-secret';
+const CLOUD = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
 const DB_FILE = path.join(__dirname, 'data', 'db.json');
 const SEED_FILE = path.join(__dirname, 'data', 'leads.json');
 
-let db = { users: [], leads: [] };
-try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) {}
-if (!db.leads || !db.leads.length) {
-  try { db.leads = require('./data/leads.json'); } catch (e) { try { db.leads = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')); } catch (e2) { db.leads = []; } }
+const hash = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
+
+// ---------- session tokens (stateless — works across serverless instances) ----------
+const signToken = (email) => {
+  const payload = Buffer.from(JSON.stringify({ e: email, x: Date.now() + 30 * 86400000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return payload + '.' + sig;
+};
+const readToken = (token) => {
+  const [payload, sig] = String(token || '').split('.');
+  if (!payload || !sig) return null;
+  const expect = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig), b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return d.e && Date.now() < d.x ? d.e : null;
+  } catch (e) { return null; }
+};
+
+// ---------- file store (local dev fallback) ----------
+let fileDb = { users: [], leads: [] };
+function fileInit() {
+  try { fileDb = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch (e) {}
+  if (!Array.isArray(fileDb.leads) || !fileDb.leads.length) {
+    try { fileDb.leads = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')); } catch (e) {}
+  }
+  if (!Array.isArray(fileDb.users)) fileDb.users = [];
 }
-if (!db.users) db.users = [];
-const save = () => { try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 1)); } catch (e) {} };
-save();
+const fileSave = () => { try { fs.writeFileSync(DB_FILE, JSON.stringify(fileDb, null, 1)); } catch (e) {} };
+if (!CLOUD) fileInit();
 
-const hash = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
-const sessions = new Map(); // token -> email
+// ---------- supabase REST helper ----------
+async function sb(method, endpoint, payload) {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + endpoint, {
+    method,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      ...(payload ? { Prefer: 'return=representation' } : {}),
+    },
+    body: payload ? JSON.stringify(payload) : undefined,
+  });
+  const text = await r.text();
+  if (!r.ok) { const e = new Error(text || r.statusText); e.status = r.status; throw e; }
+  try { return text ? JSON.parse(text) : null; } catch (e) { return null; }
+}
+const q = (s) => encodeURIComponent(s);
 
+// ---------- unified store ----------
+const store = {
+  async user(email) {
+    if (!CLOUD) return fileDb.users.find((u) => u.email === email) || null;
+    const rows = await sb('GET', 'users?select=*&email=eq.' + q(email) + '&limit=1');
+    return (rows && rows[0]) || null;
+  },
+  async users() {
+    if (!CLOUD) return fileDb.users;
+    return (await sb('GET', 'users?select=*&order=created_at.asc')) || [];
+  },
+  async addUser(u) {
+    if (!CLOUD) { fileDb.users.push(u); fileSave(); return u; }
+    const { createdAt, ...rest } = u;
+    const rows = await sb('POST', 'users', { ...rest, created_at: createdAt || new Date().toISOString() });
+    return (rows && rows[0]) || null;
+  },
+  async updateUser(email, patch) {
+    if (!CLOUD) {
+      const u = fileDb.users.find((x) => x.email === email);
+      if (u) Object.assign(u, patch);
+      fileSave();
+      return u || null;
+    }
+    const rows = await sb('PATCH', 'users?email=eq.' + q(email), patch);
+    return (rows && rows[0]) || null;
+  },
+  async leads() {
+    if (!CLOUD) return fileDb.leads;
+    return (await sb('GET', 'leads?select=*&order=id.asc')) || [];
+  },
+  async addLead(l) {
+    if (!CLOUD) {
+      const lead = { id: Math.max(0, ...fileDb.leads.map((x) => x.id || 0)) + 1, ...l };
+      fileDb.leads.unshift(lead);
+      fileSave();
+      return lead;
+    }
+    const rows = await sb('POST', 'leads', l);
+    return (rows && rows[0]) || null;
+  },
+};
+
+// ---------- seed data (30 leads) into Supabase on first run ----------
+let seedPromise = null;
+async function ensureSeed() {
+  if (!CLOUD) return;
+  if (!seedPromise) {
+    seedPromise = (async () => {
+      const existing = await sb('GET', 'leads?select=id&limit=1');
+      if (existing && existing.length) return;
+      const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
+      const rows = seed.map(({ id, ...rest }) => rest);
+      for (let i = 0; i < rows.length; i += 50) await sb('POST', 'leads', rows.slice(i, i + 50));
+      console.log('Seeded ' + rows.length + ' leads into Supabase.');
+    })().catch((e) => { seedPromise = null; console.error('Seed failed: ' + e.message); });
+  }
+  return seedPromise;
+}
+
+// ---------- http helpers ----------
 function send(res, code, obj) {
-  const body = JSON.stringify(obj);
   res.writeHead(code, { 'Content-Type': 'application/json' });
-  res.end(body);
+  res.end(JSON.stringify(obj));
 }
 function body(req) {
   return new Promise((resolve) => {
@@ -36,13 +139,15 @@ function body(req) {
   });
 }
 const isAdmin = (req) => req.headers['x-admin-password'] === ADMIN_PASSWORD;
-const currentUser = (req) => {
-  const email = sessions.get((req.headers.authorization || '').replace('Bearer ', ''));
-  return db.users.find((u) => u.email === email) || null;
-};
+async function currentUser(req) {
+  const email = readToken((req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  if (!email) return null;
+  return store.user(email);
+}
 const publicUser = (u) => ({ name: u.name, email: u.email, niche: u.niche, approved: u.approved });
 
-const handler = async (req, res) => {
+// ---------- routes ----------
+async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
 
@@ -56,64 +161,94 @@ const handler = async (req, res) => {
     const { name, email, password, niche } = await body(req);
     if (!name || !email || !password || !NICHES.includes(niche))
       return send(res, 400, { error: 'Name, email, password ar niche lagbe.' });
-    if (db.users.some((u) => u.email === email.toLowerCase()))
+    const em = String(email).toLowerCase();
+    if (await store.user(em))
       return send(res, 400, { error: 'Ei email diye agei signup kora ache. Login korun.' });
     const salt = crypto.randomBytes(8).toString('hex');
-    const user = { name, email: email.toLowerCase(), salt, pass: hash(password, salt), niche, approved: false, createdAt: new Date().toISOString() };
-    db.users.push(user); save();
+    const user = { name, email: em, salt, pass: hash(password, salt), niche, approved: false, createdAt: new Date().toISOString() };
+    try {
+      await store.addUser(user);
+    } catch (e) {
+      if (e.status === 409 || /23505/.test(e.message))
+        return send(res, 400, { error: 'Ei email diye agei signup kora ache. Login korun.' });
+      throw e;
+    }
     return send(res, 200, { ok: true, message: 'Signup hoyeche. Admin approve korle lead dekhte parben.' });
   }
 
   if (p === '/api/login' && req.method === 'POST') {
     const { email, password } = await body(req);
-    const u = db.users.find((x) => x.email === String(email || '').toLowerCase());
+    const u = await store.user(String(email || '').toLowerCase());
     if (!u || u.pass !== hash(String(password || ''), u.salt))
       return send(res, 401, { error: 'Email ba password vul.' });
-    const token = crypto.randomBytes(24).toString('hex');
-    sessions.set(token, u.email);
-    return send(res, 200, { token, user: publicUser(u) });
+    return send(res, 200, { token: signToken(u.email), user: publicUser(u) });
   }
 
   if (p === '/api/me') {
-    const u = currentUser(req);
+    const u = await currentUser(req);
     if (!u) return send(res, 401, { error: 'Login korun.' });
     return send(res, 200, { user: publicUser(u) });
   }
 
   if (p === '/api/leads') {
-    const u = currentUser(req);
+    const u = await currentUser(req);
     if (!u) return send(res, 401, { error: 'Login korun.' });
     if (!u.approved) return send(res, 403, { error: 'Admin approval baki ache.', pending: true });
-    return send(res, 200, { niche: u.niche, leads: db.leads.filter((l) => l.niche === u.niche) });
+    await ensureSeed();
+    const leads = await store.leads();
+    return send(res, 200, { niche: u.niche, leads: leads.filter((l) => l.niche === u.niche) });
   }
 
   // ---- Admin ----
   if (p.startsWith('/api/admin/')) {
     if (!isAdmin(req)) return send(res, 401, { error: 'Admin password vul.' });
-    if (p === '/api/admin/users') return send(res, 200, { users: db.users.map(publicUser) });
-    if (p === '/api/admin/leads') return send(res, 200, { leads: db.leads });
+    if (p === '/api/admin/users') {
+      const users = await store.users();
+      return send(res, 200, { users: users.map(publicUser) });
+    }
+    if (p === '/api/admin/leads') {
+      await ensureSeed();
+      return send(res, 200, { leads: await store.leads() });
+    }
     if (p === '/api/admin/approve' && req.method === 'POST') {
       const { email, approved, niche } = await body(req);
-      const u = db.users.find((x) => x.email === email);
+      const u = await store.user(String(email || '').toLowerCase());
       if (!u) return send(res, 404, { error: 'User paoa jay ni.' });
-      if (typeof approved === 'boolean') u.approved = approved;
-      if (niche && NICHES.includes(niche)) u.niche = niche;
-      save();
-      return send(res, 200, { ok: true, user: publicUser(u) });
+      const patch = {};
+      if (typeof approved === 'boolean') patch.approved = approved;
+      if (niche && NICHES.includes(niche)) patch.niche = niche;
+      if (!Object.keys(patch).length) return send(res, 400, { error: 'Kichu update lagbe.' });
+      const updated = await store.updateUser(u.email, patch);
+      return send(res, 200, { ok: true, user: publicUser(updated || u) });
     }
     if (p === '/api/admin/leads/add' && req.method === 'POST') {
       const l = await body(req);
       if (!l.title || !NICHES.includes(l.niche)) return send(res, 400, { error: 'Title ar niche lagbe.' });
-      const lead = { id: Math.max(0, ...db.leads.map((x) => x.id || 0)) + 1, score: l.score || 'WARM', title: l.title, niche: l.niche, found: new Date().toISOString().slice(0, 10), group: l.group || '', postLink: l.postLink || '', requirement: l.requirement || '', status: l.status || '', message: l.message || '' };
-      db.leads.unshift(lead); save();
+      const lead = await store.addLead({
+        score: l.score || 'WARM', title: l.title, niche: l.niche,
+        found: new Date().toISOString().slice(0, 10),
+        group: l.group || '', postLink: l.postLink || '',
+        requirement: l.requirement || '', status: l.status || '', message: l.message || '',
+      });
       return send(res, 200, { ok: true, lead });
     }
   }
 
   send(res, 404, { error: 'Not found' });
+}
+
+const handler = async (req, res) => {
+  try {
+    await route(req, res);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, { error: 'Server error. Abare try korun.' });
+  }
 };
 
 if (require.main === module) {
-  http.createServer(handler).listen(PORT, () => console.log('Plickify Leads running on port ' + PORT));
+  const http = require('http');
+  const PORT = process.env.PORT || 3000;
+  http.createServer(handler).listen(PORT, () => console.log('Plickify Leads running on port ' + PORT + (CLOUD ? ' (Supabase)' : ' (file mode)')));
 }
 module.exports = handler;

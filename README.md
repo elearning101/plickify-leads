@@ -4,28 +4,44 @@ Niche-based client leads website. Users sign up with email + password and choose
 (Graphic Design, Digital Marketing, Web Design, AI / AI Automation, Video Editing).
 Only users approved from the admin panel can see leads of their niche.
 
+## Stack
+- **Frontend**: `public/index.html` (single-file, no build)
+- **Backend**: `server.js` (zero-dependency Node.js, works on Vercel serverless)
+- **Database**: Supabase (PostgreSQL) — users + leads persist permanently
+- **Hosting**: Vercel
+
 ## Run locally
 ```bash
 npm start
-# open http://localhost:3000
+# open http://localhost:3000  (file mode, uses data/db.json)
 ```
 Admin panel: open the site, click **Admin**, enter `ADMIN_PASSWORD`
 (default for local dev: `admin123` — change it in production).
 
-## Deploy (live link)
-1. Push this repo to GitHub.
-2. On [Render](https://render.com): New → Web Service → connect this repo.
-   Build: `npm install`, Start: `npm start`. Set env var `ADMIN_PASSWORD`.
-   Render gives a live URL like `https://plickify-leads.onrender.com`.
-   (A `render.yaml` is included for one-click Blueprint deploy.)
+To run locally against Supabase:
+```bash
+SUPABASE_URL=https://<project-ref>.supabase.co \
+SUPABASE_SERVICE_KEY=<service_role key> \
+npm start
+```
 
-Note: free hosting uses an ephemeral disk, so signups added at runtime may reset on
-redeploy/restart. Seed leads in `data/leads.json` always load. For permanent user data,
-attach a persistent disk or database.
+## Deploy (Vercel + Supabase)
+1. **Supabase**: create a project, open SQL Editor, run `supabase/schema.sql`.
+2. **Vercel**: import this repo (Framework preset: Other, no build command).
+3. **Vercel env vars** (Project Settings → Environment Variables), then redeploy:
+   - `SUPABASE_URL` = `https://<project-ref>.supabase.co`
+   - `SUPABASE_SERVICE_KEY` = Supabase legacy `service_role` key
+     (Settings → API Keys → View legacy API keys)
+   - `ADMIN_PASSWORD` = your admin panel password
+   - `SESSION_SECRET` = any long random string (session signing)
+4. First request auto-seeds the 30 leads from `data/leads.json` into Supabase.
 
-## Deploy on Vercel
-1. On [vercel.com](https://vercel.com): Add New → Project → import `plickify-leads` repo.
-2. Framework preset: Other. No build command needed. Deploy.
-3. Set env var `ADMIN_PASSWORD` in Project Settings → Environment Variables, then redeploy.
-Live URL will look like `https://plickify-leads.vercel.app`.
-Note: Vercel serverless storage is ephemeral — signups may reset; seed leads always load.
+## API
+| Route | Method | Auth | Notes |
+|---|---|---|---|
+| `/api/niches` | GET | — | 5 niches |
+| `/api/signup` | POST | — | name, email, password, niche |
+| `/api/login` | POST | — | returns signed token |
+| `/api/me` | GET | Bearer | current user |
+| `/api/leads` | GET | Bearer | approved users only, filtered by niche |
+| `/api/admin/*` | * | `x-admin-password` | users, leads, approve, leads/add |
