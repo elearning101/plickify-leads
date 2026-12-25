@@ -95,7 +95,7 @@ th{color:var(--muted);font-size:13px}
 <div id="landing">
   <div class="topbar"><div class="in">
     <div class="logo"><div class="mark">P</div>Plickify<span>Leads</span></div>
-    <nav><a class="active" href="#">Home</a><a href="#niches">Our Niches ▾</a><a href="#apply">About</a><a href="#apply">Contact</a></nav>
+    <nav><a class="active" href="#">Home</a><a href="#niches">Our Niches ▾</a><a href="#niches">About</a><a href="#contact">Contact</a></nav>
     <div class="sp"></div>
     <button class="ghost" onclick="showAuth('login')">Login</button>
     <button onclick="showAuth('signup')">Join Now</button>
@@ -118,7 +118,7 @@ th{color:var(--muted);font-size:13px}
     <div class="nicheGrid" id="nicheCards"></div>
   </div>
 
-  <div class="section" id="apply">
+  <div class="section" id="apply" style="display:none">
     <span class="eyebrow">✦ Join Plickify Leads</span>
     <h2>আজই শুরু করুন আপনার ডিজিটাল যাত্রা</h2>
     <div class="authGrid" id="authGrid">
@@ -141,7 +141,7 @@ th{color:var(--muted);font-size:13px}
       </div>
     </div>
   </div>
-  <footer>PlickifyLeads — Learn, Earn &amp; Grow Together! 🚀</footer>
+  <footer id="contact">PlickifyLeads — Learn, Earn &amp; Grow Together! 🚀</footer>
 </div>
 
 <!-- ===== USER DASHBOARD ===== -->
@@ -243,6 +243,7 @@ function show(id) {
   $('landing').style.display = id === 'landing' ? 'block' : 'none';
   $('userDash').style.display = id === 'userDash' ? 'grid' : 'none';
   $('adminDash').style.display = id === 'adminDash' ? 'grid' : 'none';
+  if (id === 'landing') $('apply').style.display = 'none';
   window.scrollTo({ top: 0 });
 }
 async function init() {
@@ -260,7 +261,7 @@ async function init() {
   $('liCard').style.display = 'block';
   $('suCard').style.display = 'block';
   $('authGrid').style.gridTemplateColumns = '';
-  if (token) loadLeads(); else show('landing');
+  if (token) loadLeads(); else { show('landing'); if (location.hash === '#apply') showAuth('signup'); }
 }
 function pickNiche(n) {
   localStorage.setItem('wantNiche', n);
@@ -274,6 +275,7 @@ function googleLogin() { location.href = '/api/auth/google'; }
 // Landing: "Join Now" → signup form, "Login" → login form (ekta ekta dekhabe)
 function showAuth(which) {
   show('landing');
+  $('apply').style.display = 'block';
   $('liCard').style.display = which === 'login' ? 'block' : 'none';
   $('suCard').style.display = which === 'signup' ? 'block' : 'none';
   $('authGrid').style.gridTemplateColumns = '1fr';
