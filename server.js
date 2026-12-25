@@ -238,7 +238,7 @@ async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
 
-  if (p === '/' || p === '/index.html') {
+  if (p === '/' || p === '/index.html' || p === '/login' || p === '/signup' || p === '/api/spa' || p === '/spa') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
   }

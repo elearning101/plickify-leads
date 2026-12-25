@@ -95,7 +95,7 @@ th{color:var(--muted);font-size:13px}
 <div id="landing">
   <div class="topbar"><div class="in">
     <div class="logo"><div class="mark">P</div>Plickify<span>Leads</span></div>
-    <nav><a class="active" href="#">Home</a><a href="#niches">Our Services</a><a href="#niches">About</a><a href="#contact">Contact</a></nav>
+    <nav><a class="active" href="/" onclick="show('landing');history.replaceState({},'', '/');return false">Home</a><a href="#niches">Our Services</a><a href="#niches">About</a><a href="#contact">Contact</a></nav>
     <div class="sp"></div>
     <button class="ghost" onclick="showAuth('login')">Login</button>
     <button onclick="showAuth('signup')">Join Now</button>
@@ -128,7 +128,7 @@ th{color:var(--muted);font-size:13px}
         <label>Gmail / Email</label><input id="liEmail" type="email" placeholder="you@gmail.com">
         <label>Password</label><input id="liPass" type="password" placeholder="••••••••">
         <button style="width:100%;margin-top:18px" onclick="login()">Login করুন →</button>
-        <p class="muted" style="margin-top:10px;text-align:center">নতুন ব্যবহারকারী? <a href="#" onclick="showAuth('signup');return false">Join Now →</a></p>
+        <p class="muted" style="margin-top:10px;text-align:center">নতুন ব্যবহারকারী? <a href="/signup" onclick="showAuth('signup');return false">Join Now →</a></p>
         <p class="msg" id="liMsg"></p>
       </div>
       <div class="card" id="suCard"><h3>✍️ Signup</h3>
@@ -136,7 +136,7 @@ th{color:var(--muted);font-size:13px}
         <label>Gmail / Email</label><input id="suEmail" type="email" placeholder="you@gmail.com">
         <label>Password</label><input id="suPass" type="password" placeholder="Strong password দিন">
         <button style="width:100%;margin-top:18px" onclick="signup()">Signup করুন →</button>
-        <p class="muted" style="margin-top:10px;text-align:center">আগে থেকেই account আছে? <a href="#" onclick="showAuth('login');return false">Login →</a></p>
+        <p class="muted" style="margin-top:10px;text-align:center">আগে থেকেই account আছে? <a href="/login" onclick="showAuth('login');return false">Login →</a></p>
         <p class="msg" id="suMsg"></p>
       </div>
     </div>
@@ -244,6 +244,7 @@ function show(id) {
   $('userDash').style.display = id === 'userDash' ? 'grid' : 'none';
   $('adminDash').style.display = id === 'adminDash' ? 'grid' : 'none';
   if (id === 'landing') $('apply').style.display = 'none';
+  else history.replaceState({}, '', '/');
   window.scrollTo({ top: 0 });
 }
 async function init() {
@@ -261,7 +262,12 @@ async function init() {
   $('liCard').style.display = 'block';
   $('suCard').style.display = 'block';
   $('authGrid').style.gridTemplateColumns = '';
-  if (token) loadLeads(); else { show('landing'); if (location.hash === '#apply') showAuth('signup'); }
+  if (token) loadLeads();
+  else {
+    show('landing');
+    if (location.pathname === '/login') showAuth('login', true);
+    else if (location.pathname === '/signup') showAuth('signup', true);
+  }
 }
 function pickNiche(n) {
   localStorage.setItem('wantNiche', n);
@@ -273,21 +279,32 @@ async function signup() {
 }
 function googleLogin() { location.href = '/api/auth/google'; }
 // Landing: "Join Now" → signup form, "Login" → login form (ekta ekta dekhabe)
-function showAuth(which) {
+function showAuth(which, skipPush) {
   show('landing');
   $('apply').style.display = 'block';
   $('liCard').style.display = which === 'login' ? 'block' : 'none';
   $('suCard').style.display = which === 'signup' ? 'block' : 'none';
   $('authGrid').style.gridTemplateColumns = '1fr';
-  location.hash = 'apply';
-  setTimeout(() => { const el = which === 'login' ? $('liEmail') : $('suName'); if (el) el.focus(); }, 120);
+  const path = which === 'login' ? '/login' : '/signup';
+  if (!skipPush && location.pathname !== path) history.pushState({}, '', path);
+  setTimeout(() => {
+    $('apply').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const el = which === 'login' ? $('liEmail') : $('suName');
+    if (el) el.focus();
+  }, 120);
 }
+window.addEventListener('popstate', () => {
+  const p = location.pathname;
+  if (p === '/login') showAuth('login', true);
+  else if (p === '/signup') showAuth('signup', true);
+  else show('landing');
+});
 async function login() {
   const { data } = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('liEmail').value, password: $('liPass').value }) });
   if (data.token) { token = data.token; me = data.user; localStorage.setItem('token', token); loadLeads(); }
   else $('liMsg').textContent = data.error || 'Login হয় নি।';
 }
-function logout() { token = ''; me = null; localStorage.removeItem('token'); show('landing'); }
+function logout() { token = ''; me = null; localStorage.removeItem('token'); show('landing'); history.replaceState({}, '', '/'); }
 async function loadLeads() {
   const m = await api('/api/me');
   if (m.status === 401) { token = ''; me = null; localStorage.removeItem('token'); return show('landing'); }

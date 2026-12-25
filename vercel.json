@@ -1,1 +1,6 @@
-{}
+{
+  "rewrites": [
+    { "source": "/login", "destination": "/api/spa" },
+    { "source": "/signup", "destination": "/api/spa" }
+  ]
+}
